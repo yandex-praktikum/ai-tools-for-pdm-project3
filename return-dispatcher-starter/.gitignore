@@ -9,6 +9,7 @@ __pycache__/
 *.db
 *.sqlite
 *.sqlite3
+!instance/review-acceptance.sqlite3
 data/runtime/
 logs/
 *.log
