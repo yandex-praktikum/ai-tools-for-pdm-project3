@@ -31,11 +31,11 @@
 
 ```bash
 # Windows, Git Bash
-py -m venv .venv
+py -3.13 -m venv .venv
 source .venv/Scripts/activate
 
 # macOS / Linux
-python3 -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt

@@ -58,7 +58,7 @@ return-dispatcher-starter/
 
 ## Требования
 
-- **Python 3.15.2** — на этой версии проект проверен.
+- **Python 3.13** — версия из задания, на ней проект проверен.
 - Пакеты из `requirements.txt`: Flask 3.1.3, python-dotenv 1.2.4, requests 2.34.2, pytest 9.2.0. База — `sqlite3` из стандартной библиотеки, сборка интерфейса не нужна.
 - Ключ обычного API Z.AI — для анализа дел, прогона очереди и живых тестов. Без ключа приложение запускается, тесты без ключа проходят, но анализ дела недоступен.
 
@@ -71,7 +71,7 @@ return-dispatcher-starter/
 **Windows (Git Bash)**
 
 ```bash
-py -m venv .venv
+py -3.13 -m venv .venv
 source .venv/Scripts/activate
 pip install -r requirements.txt
 ```
@@ -79,7 +79,7 @@ pip install -r requirements.txt
 **macOS**
 
 ```bash
-python3 -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```

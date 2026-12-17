@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 
-from flask import current_app
+from flask import Flask, current_app
 
 from app.config import ROOT
 
