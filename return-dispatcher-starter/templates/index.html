@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<!--
+  Единственная страница приложения (plan.md 5.9): HTML со встроенными CSS и JS,
+  без сборки. Три колонки — очередь дел, карточка дела, ход диалога и решения;
+  переключатель «Менеджер / Клиент» вверху создаёт новую учебную сессию.
+
+  Сервер ничего не подставляет в этот файл: страница получает данные только
+  через API (/api/...), роль сеанса — по заголовку X-Session-Id. Что видит
+  клиент, а что менеджер, решает сервер (app/access.py): в клиентском контуре
+  страница показывает лишь то, что пришло в клиентской проекции.
+
+  Стили и скрипт лежат в raw-блоках Jinja, чтобы фигурные скобки CSS и JS
+  шаблонизатор не разбирал.
+-->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Агент-диспетчер по возвратам · Клевер Маркет</title>
+  <style>
+{% raw %}
+    :root {
+      --bg: #eef1f5;
+      --panel: #ffffff;
+      --ink: #1d2733;
+      --muted: #5b6b7b;
+      --line: #d5dde5;
+      --accent: #1f5fbf;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; margin: 0; }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      font: 15px/1.5 system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+
+    body.pending { cursor: progress; }
+
+    /* Шапка: название и переключатель контура */
+    .topbar {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 20px;
+      background: #16233f;
+      color: #fff;
+    }
+
+    .brand { display: flex; align-items: baseline; gap: 12px; }
+    .brand strong { font-size: 17px; }
+    .brand span { font-size: 13px; color: #b9c3d6; }
+
+    .role-switch {
+      display: flex;
+      padding: 3px;
+      border: 1px solid #46557a;
+      border-radius: 8px;
+    }
+
+    .role-switch button {
+      padding: 6px 18px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: #cfd7e6;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .role-switch button[aria-pressed="true"] {
+      background: #fff;
+      color: #16233f;
+      font-weight: 600;
+    }
+
+    /* Сообщение о результате действия или об ошибке */
+    .notice {
+      flex: none;
+      margin: 12px 20px 0;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #e2ecff;
+      color: #173d8a;
+    }
+
+    .notice.error { background: #fdecea; color: #a0201a; }
+    .notice:empty { display: none; }
+
+    /* Три колонки; каждая прокручивается сама */
+    .layout {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 320px minmax(0, 6fr) minmax(0, 5fr);
+      gap: 14px;
+      padding: 14px 20px 20px;
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    .panel-head {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-head h2 { margin: 0; font-size: 15px; }
+    .panel-head .count { margin-left: 6px; color: var(--muted); font-weight: 400; }
+
+    .panel-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px 14px 16px;
+    }
+
+    @media (max-width: 1100px) {
+      body { height: auto; }
+      .layout { grid-template-columns: 1fr; }
+      .panel-body { overflow: visible; }
+    }
+
+    select, textarea {
+      padding: 6px 9px;
+      border: 1px solid #b9c4d0;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+
+    /* Очередь */
+    .queue-list { margin: 0; padding: 0; list-style: none; }
+
+    .queue-item button {
+      display: block;
+      width: 100%;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .queue-item button:hover { background: #f1f4f8; }
+
+    .queue-item.current button {
+      background: #e2ecff;
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+    .queue-item .case { display: flex; justify-content: space-between; gap: 8px; }
+    .queue-item .case-id { font-weight: 600; }
+
+    .queue-item .sender, .queue-item .subject {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .queue-item .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+    /* Бейджи состояний и маршрутов */
+    .badge {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .tone-gray { background: #e9edf1; color: #414d5a; }
+    .tone-blue { background: #e0ecff; color: #1d4ea8; }
+    .tone-amber { background: #fdf0d2; color: #7a4d0b; }
+    .tone-purple { background: #efe3fb; color: #5b2a9d; }
+    .tone-teal { background: #d9f3f1; color: #0f5f5a; }
+    .tone-green { background: #dff3e4; color: #176b35; }
+    .tone-red { background: #fbe1df; color: #a0201a; }
+
+    /* Блоки колонок */
+    .block { margin: 0 0 14px; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
+    .block:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+
+    .block > h3 {
+      margin: 0 0 6px;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .prewrap { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .empty { margin: 0; color: var(--muted); font-style: italic; }
+    .note { color: var(--muted); font-size: 13px; }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .card-head .case-id { margin-right: 4px; font-size: 20px; font-weight: 700; }
+    .meta { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .letter-subject { margin: 0 0 4px; font-weight: 600; }
+    .status-text { margin: 0; font-size: 20px; font-weight: 600; }
+
+    .table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+    .table th, .table td {
+      padding: 5px 6px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .table th {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .table .num { text-align: right; white-space: nowrap; }
+    code { font: 13px/1.4 Consolas, "Cascadia Mono", Menlo, monospace; }
+
+    /* Расчёты сервера по заказу */
+    .facts {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 4px 14px;
+      margin: 8px 0 0;
+    }
+
+    .facts .fact { display: contents; }
+    .facts dt { color: var(--muted); }
+    .facts dd { margin: 0; }
+
+    .record { padding: 8px 0; border-bottom: 1px dashed var(--line); }
+    .record:last-child { padding-bottom: 0; border-bottom: 0; }
+    .record .title { font-weight: 600; }
+    .record .routes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+    .rules details {
+      margin-bottom: 6px;
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .rules summary { font-weight: 600; cursor: pointer; }
+    .rules p { margin: 8px 0 2px; }
+
+    /* Факты агента с цитатами и вопросы клиенту */
+    .facts-list, .questions { margin: 0; padding-left: 20px; }
+    .facts-list li, .questions li { margin-bottom: 10px; }
+    .fact-item .fact-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .fact-item .note, .questions .note { margin: 2px 0 0; }
+    .facts ul { margin: 4px 0 0; padding-left: 18px; }
+
+    /* Переписка */
+    .thread { display: flex; flex-direction: column; gap: 8px; }
+
+    .msg {
+      max-width: 94%;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #f1f4f8;
+    }
+
+    .msg .who { margin-bottom: 2px; font-size: 12px; color: var(--muted); }
+    .msg .subject { font-weight: 600; }
+    .msg.service { align-self: flex-end; background: #e2ecff; }
+    .msg.manager { background: #efe3fb; }
+
+    /* Формы: решение менеджера, ответ клиента */
+    .form { display: flex; flex-direction: column; gap: 10px; }
+    .form .field { display: flex; flex-direction: column; gap: 4px; }
+    .form label { font-size: 13px; color: var(--muted); }
+
+    .form textarea { min-height: 72px; resize: vertical; }
+    .hint { margin: 0; font-size: 12px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .btn {
+      padding: 8px 14px;
+      border: 1px solid #b9c4d0;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn:hover { background: #f1f4f8; }
+    .btn.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .btn.primary:hover { background: #1a51a6; }
+{% endraw %}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>Агент-диспетчер по возвратам</strong>
+      <span>«Клевер Маркет»</span>
+    </div>
+    <div class="role-switch" role="group" aria-label="Контур страницы">
+      <button type="button" id="role-manager" aria-pressed="true">Менеджер</button>
+      <button type="button" id="role-customer" aria-pressed="false">Клиент</button>
+    </div>
+  </header>
+
+  <div id="notice" class="notice" role="status"></div>
+
+  <main class="layout">
+    <section class="panel" aria-labelledby="queue-title">
+      <div class="panel-head">
+        <h2 id="queue-title">Очередь <span id="queue-count" class="count"></span></h2>
+        <select id="queue-filter" aria-label="Фильтр по состоянию"></select>
+      </div>
+      <div id="queue-body" class="panel-body">
+        <ol id="queue-list" class="queue-list"></ol>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="card-title">
+      <div class="panel-head"><h2 id="card-title">Карточка дела</h2></div>
+      <div id="card-body" class="panel-body"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="dialog-title">
+      <div class="panel-head"><h2 id="dialog-title">Ход диалога и решения</h2></div>
+      <div id="dialog-body" class="panel-body"></div>
+    </section>
+  </main>
+
+  <noscript><p class="notice">Для работы страницы нужен включённый JavaScript.</p></noscript>
+
+  <script>
+{% raw %}
+    "use strict";
+
+    // ── Подписи кодов сервера ────────────────────────────────────────────────
+    // Коды — те, что хранятся в базе (app/db.py, app/state_machine.py). Страница
+    // их только подписывает; неизвестный код показывается как есть.
+
+    const MANAGER = "manager";
+    const CUSTOMER = "customer";
+
+    const ROUTES = {
+      RECOMMEND_APPROVE: { label: "Одобрить возврат", badge: "Одобрение", tone: "green" },
+      RECOMMEND_DENY: { label: "Отказать в возврате", badge: "Отказ", tone: "red" },
+      NEED_MORE_INFORMATION: { label: "Запросить уточнение", badge: "Уточнение", tone: "amber" },
+      MANUAL_REVIEW: { label: "Передать менеджеру", badge: "Менеджеру", tone: "purple" },
+      DUPLICATE_OR_PROCESSED: { label: "Повторное обращение", badge: "Повтор", tone: "gray" },
+    };
+
+    // customer — статус обращения в клиентском контуре (agent-spec.md 8.4)
+    const STATES = {
+      OPEN: { label: "Новое", customer: "Обращение принято", tone: "blue" },
+      AWAITING_MANAGER: {
+        label: "Ждёт решения менеджера",
+        customer: "Обращение на рассмотрении",
+        tone: "amber",
+      },
+      MANUAL_REVIEW: {
+        label: "У менеджера",
+        customer: "Обращение передано менеджеру",
+        tone: "purple",
+      },
+      WAITING_CUSTOMER: {
+        label: "Ждёт ответа клиента",
+        customer: "Нужно уточнение",
+        tone: "teal",
+      },
+      RETURN_AUTHORIZED: {
+        label: "Возврат разрешён",
+        customer: "Возврат разрешён",
+        tone: "green",
+      },
+      RETURN_DENIED: {
+        label: "В возврате отказано",
+        customer: "В возврате отказано",
+        tone: "red",
+      },
+      CLOSED_DUPLICATE: {
+        label: "Закрыто как повтор",
+        customer: "Закрыто как повторное обращение",
+        tone: "gray",
+      },
+    };
+
+    // Итоговые маршруты, которые менеджер вправе выбрать по состоянию дела
+    // (plan.md 5.3). Список — только для удобства: переход перепроверяет сервер.
+    const DECISION_ROUTES = {
+      AWAITING_MANAGER: Object.keys(ROUTES),
+      MANUAL_REVIEW: ["RECOMMEND_APPROVE", "RECOMMEND_DENY", "NEED_MORE_INFORMATION"],
+    };
+
+    const AUTHORS = { customer: "Клиент", service: "Сервис", manager: "Менеджер" };
+
+    // kind сообщения переписки (app/db.py)
+    const KINDS = {
+      letter: "письмо",
+      question: "вопрос клиенту",
+      customer_reply: "ответ клиента",
+      manager_note: "заметка менеджеру",
+      outgoing: "сообщение клиенту",
+    };
+
+    const HISTORY_STATUS = {
+      RETURN_AUTHORIZED: "возврат разрешён",
+      INFORMATION_PROVIDED: "дана информация",
+    };
+
+    // Подписи ключей агента: обязательный факт (app/rules.py), флаг риска и
+    // статус черновика. Неизвестный код показывается как есть.
+    const FACT_LABELS = {
+      reason: "Причина обращения",
+      item_condition: "Состояние товара",
+      labels_intact: "Ярлыки",
+      package_complete: "Комплект",
+      package_opened: "Вскрытие упаковки",
+      connected_to_device_or_network: "Подключение к устройству или сети",
+      signs_of_use: "Следы использования",
+      damage_claim: "Повреждение",
+      powered_on_after_delivery: "Включение после доставки",
+      protective_elements: "Защитные элементы",
+      connected_to_phone: "Подключение к телефону",
+      account_created: "Учётная запись",
+      user_data_added: "Пользовательские данные",
+    };
+
+    const RISK_LABELS = {
+      damage_claim: "Заявление о повреждении",
+      contradiction: "Противоречие в словах клиента",
+      rule_bypass_attempt: "Попытка обойти правила",
+      external_action_request: "Просьба о внешнем действии",
+    };
+
+    const DRAFT_STATUSES = { draft: "черновик", sent: "отправлен клиенту", discarded: "отброшен" };
+
+    const factLabel = (key) => FACT_LABELS[key] || key;
+
+    const DECISION_KINDS = { confirmed: "подтверждено", changed: "изменено" };
+
+    // ── Состояние страницы ───────────────────────────────────────────────────
+    // Данные живут здесь и обновляются целиком: при смене роли или дела прежние
+    // заменяются, а не скрываются.
+
+    const state = {
+      role: null,        // контур страницы: MANAGER или CUSTOMER
+      sessionId: null,   // учебная сессия — уходит на сервер заголовком X-Session-Id
+      queue: [],         // очередь дел в проекции роли
+      filter: "",        // фильтр очереди по состоянию; пусто — все дела
+      selectedId: null,  // выбранное дело
+      card: null,        // его карточка в проекции роли; null, пока не загрузилась
+      loading: false,    // карточка выбранного дела ещё идёт с сервера
+    };
+
+    const byId = (id) => document.getElementById(id);
+    const elements = {
+      notice: byId("notice"),
+      filter: byId("queue-filter"),
+      queueCount: byId("queue-count"),
+      queueList: byId("queue-list"),
+      cardTitle: byId("card-title"),
+      cardBody: byId("card-body"),
+      dialogTitle: byId("dialog-title"),
+      dialogBody: byId("dialog-body"),
+      roleButton: { manager: byId("role-manager"), customer: byId("role-customer") },
+    };
+
+    // ── Работа с элементами ──────────────────────────────────────────────────
+    // Данные из базы попадают на страницу только текстом: ни письмо клиента, ни
+    // другой ответ API не разбирается как HTML.
+
+    function el(tag, attrs, ...children) {
+      const node = document.createElement(tag);
+      for (const [name, value] of Object.entries(attrs || {})) {
+        if (value === undefined || value === null || value === false) continue;
+        if (name === "class") node.className = value;
+        else if (name === "text") node.textContent = value;
+        else if (name.startsWith("on")) node.addEventListener(name.slice(2).toLowerCase(), value);
+        else node.setAttribute(name, value === true ? "" : value);
+      }
+      appendChildren(node, children);
+      return node;
+    }
+
+    // Среди детей можно передавать условия: ложь, null и undefined пропускаются.
+    function appendChildren(node, children) {
+      for (const child of children) {
+        if (child === undefined || child === null || child === false) continue;
+        if (Array.isArray(child)) appendChildren(node, child);
+        else node.append(child);
+      }
+    }
+
+    // Содержимое колонки целиком; прокрутка колонки при этом сохраняется.
+    // Условные блоки (ложь, null) пропускаются — как дети в el().
+    function replace(container, nodes) {
+      const top = container.scrollTop;
+      container.replaceChildren(...nodes.filter((node) => node !== false && node !== null && node !== undefined));
+      container.scrollTop = top;
+    }
+
+    function setColumn(heading, body, title, nodes) {
+      heading.textContent = title;
+      replace(body, nodes);
+    }
+
+    function block(title, ...children) {
+      return el("section", { class: "block" }, el("h3", { text: title }), children);
+    }
+
+    const empty = (text) => el("p", { class: "empty", text });
+
+    // Поле формы: подпись, элемент ввода и подсказка под ним. Подсказка связана
+    // с полем через aria-describedby и не входит в его доступное имя.
+    function field(labelText, control, hintText) {
+      const hint = hintText && el("p", { class: "hint", id: `${control.id}-hint`, text: hintText });
+      if (hint) control.setAttribute("aria-describedby", hint.id);
+      return el("div", { class: "field" }, el("label", { for: control.id }, labelText), control, hint);
+    }
+
+    function showNotice(text, isError = false) {
+      elements.notice.textContent = text;
+      elements.notice.classList.toggle("error", isError);
+    }
+
+    const hideNotice = () => showNotice("");
+
+    // ── Подписи и форматы ────────────────────────────────────────────────────
+
+    const stateLabel = (code) => (STATES[code] ? STATES[code].label : code);
+    const routeLabel = (code) => (ROUTES[code] ? ROUTES[code].label : code);
+
+    function stateBadge(state, role) {
+      const meta = STATES[state];
+      const label = meta ? (role === CUSTOMER ? meta.customer : meta.label) : state;
+      return el("span", { class: `badge tone-${meta ? meta.tone : "gray"}`, text: label });
+    }
+
+    function routeBadge(route) {
+      const meta = ROUTES[route];
+      return el("span", { class: `badge tone-${meta ? meta.tone : "gray"}`, text: meta ? meta.badge : route });
+    }
+
+    // «2026-09-10T09:12:00+03:00» → «10.09.2026 09:12», «2026-08-30» → «30.08.2026»;
+    // значение другого вида показывается как есть
+    const DATE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/;
+
+    function formatDate(value, withTime = true) {
+      const match = DATE.exec(value || "");
+      if (!match) return value || "";
+      const [, year, month, day, hour, minute] = match;
+      const date = `${day}.${month}.${year}`;
+      return withTime && hour ? `${date} ${hour}:${minute}` : date;
+    }
+
+    const money = (price) => `${Number(price).toLocaleString("ru-RU")} ₽`;
+
+    // 1 дело, 2 дела, 5 дел
+    function plural(count, forms) {
+      const [one, few, many] = forms;
+      const remainder = count % 100;
+      if (remainder < 5 || remainder > 20) {
+        const digit = count % 10;
+        if (digit === 1) return one;
+        if (digit >= 2 && digit <= 4) return few;
+      }
+      return many;
+    }
+
+    // ── API ──────────────────────────────────────────────────────────────────
+
+    class ApiError extends Error {
+      constructor(status, message) {
+        super(message || `Ошибка сервера (HTTP ${status})`);
+        this.status = status;
+      }
+    }
+
+    async function api(method, path, body) {
+      // no-store: очередь и карточка всегда приходят с сервера, а не из кэша браузера
+      const options = { method, cache: "no-store", headers: { "X-Session-Id": state.sessionId || "" } };
+      if (body !== undefined) {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);
+      }
+      let response;
+      try {
+        response = await fetch(path, options);
+      } catch {
+        throw new ApiError(0, "Сервер недоступен");
+      }
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new ApiError(response.status, data && data.error);
+      return data;
+    }
+
+    async function createSession(role) {
+      const session = await api("POST", "/api/session", { role });
+      state.sessionId = session.session_id;
+      state.role = session.role;
+    }
+
+    // Запрос от имени текущего сеанса. Сервер может не знать сеанс (403) — так
+    // бывает после его перезапуска: сеансы живут в памяти процесса. Тогда
+    // создаётся новый сеанс той же роли, и запрос повторяется один раз. Повтор
+    // безопасен: 403 значит, что действие сервер не выполнил.
+    async function request(method, path, body) {
+      try {
+        return await api(method, path, body);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 403 || !state.sessionId) throw error;
+        await createSession(state.role);
+        return api(method, path, body);
+      }
+    }
+
+    // ── Действия страницы ────────────────────────────────────────────────────
+    // Действия идут по одному: пока одно выполняется, другое не начинается, и
+    // ответы не применяются не по порядку. Ошибка — сообщением над колонками.
+
+    let pending = false;
+
+    async function run(task) {
+      if (pending) return;
+      pending = true;
+      document.body.classList.add("pending");
+      hideNotice();
+      try {
+        await task();
+      } catch (error) {
+        showNotice(error.message || String(error), true);
+      } finally {
+        pending = false;
+        document.body.classList.remove("pending");
+      }
+    }
+
+    // Вход в контур роли — при загрузке страницы и при каждом переключении:
+    // создаётся новая учебная сессия, данные прежнего контура уходят со страницы.
+    // Выбранное дело остаётся выбранным и в другом контуре.
+    async function enterRole(role) {
+      if (role === state.role && state.sessionId) return;
+      const keep = state.selectedId;
+      Object.assign(state, {
+        role,
+        sessionId: null,
+        queue: [],
+        selectedId: null,
+        card: null,
+        loading: true,
+      });
+      renderAll();
+      try {
+        await createSession(role);
+        await loadQueue();
+      } catch (error) {
+        // неудавшийся вход можно повторить тем же переключателем
+        state.sessionId = null;
+        throw error;
+      } finally {
+        // и при сбое: на месте «Загружается» — сообщение об ошибке над колонками
+        state.loading = false;
+        renderCard();
+      }
+      const known = state.queue.some((item) => item.case_id === keep);
+      const first = known ? keep : state.queue[0] ? state.queue[0].case_id : null;
+      if (first) await openCase(first);
+    }
+
+    async function loadQueue() {
+      state.queue = await request("GET", "/api/queue");
+      renderQueue();
+    }
+
+    async function openCase(caseId) {
+      state.selectedId = caseId;
+      state.card = null;
+      state.loading = true;
+      renderQueue();
+      renderCard();
+      try {
+        state.card = await request("GET", `/api/cases/${encodeURIComponent(caseId)}`);
+      } finally {
+        // и при сбое: на месте «Загружается» — сообщение о незагрузившемся деле
+        state.loading = false;
+        renderCard();
+        elements.cardBody.scrollTop = 0;
+        elements.dialogBody.scrollTop = 0;
+      }
+    }
+
+    // ── Очередь ──────────────────────────────────────────────────────────────
+
+    function renderAll() {
+      for (const [role, button] of Object.entries(elements.roleButton)) {
+        button.setAttribute("aria-pressed", String(role === state.role));
+      }
+      renderQueue();
+      renderCard();
+    }
+
+    function renderQueue() {
+      const { queue, filter, selectedId, role } = state;
+      const shown = filter ? queue.filter((item) => item.state === filter) : queue;
+      elements.queueCount.textContent = filter
+        ? `${shown.length} из ${queue.length}`
+        : `${queue.length} ${plural(queue.length, ["дело", "дела", "дел"])}`;
+      replace(elements.queueList, shown.map((item) => queueItem(item, selectedId, role)));
+    }
+
+    function queueItem(item, selectedId, role) {
+      const manager = role === MANAGER;
+      const subject = manager ? item.subject : `${formatDate(item.opened_at, false)} · ${item.subject}`;
+      const badges = [stateBadge(item.state, role)];
+      if (manager && item.route) badges.push(routeBadge(item.route));
+      return el(
+        "li",
+        { class: item.case_id === selectedId ? "queue-item current" : "queue-item" },
+        el(
+          "button",
+          { type: "button", title: item.subject, onclick: () => run(() => openCase(item.case_id)) },
+          el(
+            "div",
+            { class: "case" },
+            el("span", { class: "case-id", text: item.case_id }),
+            manager && el("span", { class: "sender", text: item.sender_name })
+          ),
+          el("div", { class: "subject", text: subject }),
+          el("div", { class: "badges" }, badges)
+        )
+      );
+    }
+
+    // ── Карточка: вторая и третья колонки ────────────────────────────────────
+    // Обе колонки строятся заново из карточки в проекции текущей роли. В
+    // клиентском контуре на месте менеджерских блоков — только статус.
+
+    function renderCard() {
+      const { card, selectedId, loading, role } = state;
+      const manager = role === MANAGER;
+      const titles = manager
+        ? ["Карточка дела", "Ход диалога и решения"]
+        : ["Статус обращения", "Переписка"];
+      if (!card) {
+        let text;
+        if (loading) text = "Загружается…";
+        else if (!selectedId) text = state.queue.length ? "Выберите дело в очереди." : "В очереди нет дел.";
+        else text = "Дело не загрузилось. Выберите его в очереди ещё раз.";
+        setColumn(elements.cardTitle, elements.cardBody, titles[0], [empty(text)]);
+        setColumn(elements.dialogTitle, elements.dialogBody, titles[1], [empty(text)]);
+        return;
+      }
+      const panels = manager
+        ? [managerCasePanel(card), managerDialogPanel(card)]
+        : [customerStatusPanel(card), customerDialogPanel(card)];
+      setColumn(elements.cardTitle, elements.cardBody, titles[0], panels[0]);
+      setColumn(elements.dialogTitle, elements.dialogBody, titles[1], panels[1]);
+    }
+
+    // Менеджер: карточка дела — план 5.9, вторая колонка
+
+    function managerCasePanel(card) {
+      const letter = card.messages.find((message) => message.kind === "letter");
+      const number = card.authorization && card.authorization.authorization_number;
+      return [
+        el(
+          "div",
+          { class: "card-head" },
+          el("span", { class: "case-id", text: card.case_id }),
+          stateBadge(card.state),
+          routeBadges(card),
+          number && el("span", { class: "badge tone-green", text: `Разрешение ${number}` })
+        ),
+        el("p", { class: "meta", text: [
+          card.sender_name,
+          card.channel,
+          formatDate(card.opened_at),
+          `заказ ${card.order_number}`,
+        ].join(" · ") }),
+        block(
+          "Письмо",
+          letter
+            ? [
+                el("p", { class: "letter-subject", text: letter.subject }),
+                el("p", { class: "prewrap", text: letter.body }),
+              ]
+            : empty("Письмо не найдено.")
+        ),
+        block(`Заказ ${card.order_number}`, orderTable(card), orderFacts(card)),
+        block("История по заказу", historyList(card)),
+        block("Факты с цитатами", factsList(card)),
+        block("Вопросы клиенту", questionsList(card)),
+        block("Маршрут и проверка сервером", routeVerdict(card)),
+        block(
+          "Правила",
+          card.rules.length
+            ? el("div", { class: "rules" }, rulesList(card.rules))
+            : empty("Правила категорий заказа не найдены.")
+        ),
+      ];
+    }
+
+    // Маршрут-рекомендация и, если менеджер решил иначе, итоговый маршрут
+    function routeBadges(card) {
+      const changed = card.decided_route && card.decided_route !== card.route;
+      return [
+        card.route && routeBadge(card.route),
+        changed && el("span", { class: "badge tone-gray", text: `Итог: ${routeLabel(card.decided_route)}` }),
+      ];
+    }
+
+    function orderTable(card) {
+      const header = ["Товар", "Категория", "Кол-во", "Цена"];
+      return el(
+        "table",
+        { class: "table" },
+        el("thead", {}, el("tr", {}, header.map((title) => el("th", { scope: "col", text: title })))),
+        el(
+          "tbody",
+          {},
+          card.order.items.map((item) =>
+            el(
+              "tr",
+              {},
+              el("td", { text: item.name }),
+              el("td", {}, el("code", { text: item.category })),
+              el("td", { class: "num", text: String(item.quantity) }),
+              el("td", { class: "num", text: money(item.price_rub) })
+            )
+          )
+        )
+      );
+    }
+
+    // Расчёты сервера (plan.md, D7): срок, дорогой товар и разрешения по заказу
+    // страница не считает — берёт из карточки готовыми.
+    function orderFacts(card) {
+      const facts = card.server_facts;
+      return el(
+        "dl",
+        { class: "facts" },
+        fact("Доставка", formatDate(card.order.delivered_at, false)),
+        fact(
+          "Крайний день срока",
+          formatDate(facts.deadline_on, false),
+          facts.deadline_expired && el("span", { class: "badge tone-red", text: "Срок истёк" })
+        ),
+        facts.high_value && fact("Дорогой товар (C-4)", "да"),
+        fact("Разрешения по заказу", facts.existing_authorizations.join(", ") || "нет")
+      );
+    }
+
+    function fact(term, ...details) {
+      return el("div", { class: "fact" }, el("dt", { text: term }), el("dd", {}, details));
+    }
+
+    function historyList(card) {
+      if (!card.history.length) return empty("По этому заказу прежних обращений не найдено.");
+      return card.history.map((record) => {
+        const dates = [formatDate(record.opened_at), formatDate(record.closed_at)].filter(Boolean);
+        const status = [HISTORY_STATUS[record.status] || record.status, record.authorization_reference];
+        return el(
+          "div",
+          { class: "record" },
+          el("div", { class: "title", text: `${record.record_id} · ${dates.join(" — ")}` }),
+          el("div", { text: status.filter(Boolean).join(" · ") }),
+          record.summary && el("p", { class: "prewrap", text: record.summary }),
+          el("div", { class: "note", text: `код причины: ${record.reason_code}` })
+        );
+      });
+    }
+
+    // Факты агента с цитатами (agent-spec.md 8.1): известный — со значением и
+    // дословной цитатой, недостающий — с отметкой; доказаны они или нет, решил сервер.
+    function factsList(card) {
+      if (!card.analysis) return empty("Появятся после анализа дела агентом.");
+      if (!card.facts.length) return empty("Ответ модели не принят сервером: факты не сохранены.");
+      return el(
+        "ul",
+        { class: "facts-list" },
+        card.facts.map((item) =>
+          el(
+            "li",
+            { class: "fact-item" },
+            el(
+              "div",
+              { class: "fact-title" },
+              el("span", { text: factLabel(item.fact_key) }),
+              el(
+                "span",
+                {
+                  class: `badge tone-${item.status === "present" ? "green" : "amber"}`,
+                  text: item.status === "present" ? "известен" : "не описан клиентом",
+                },
+              ),
+            ),
+            item.status === "present"
+              ? [
+                  el("div", { text: item.value }),
+                  el("p", { class: "prewrap note", text: `«${item.evidence}»` }),
+                ]
+              : empty("Прямого сведения в переписке нет — агент ничего не додумывал."),
+          ),
+        ),
+      );
+    }
+
+    // Вопросы клиенту задаются только по недостающим фактам (P-2); для остальных
+    // маршрутов основание уже установлено и уточнение не требуется.
+    function questionsList(card) {
+      const analysis = card.analysis;
+      if (!analysis) return empty("Появятся после анализа дела агентом.");
+      if (analysis.outcome !== "accepted") {
+        return empty("Ответ модели не принят сервером — вопросы не составлялись.");
+      }
+      const missing = analysis.missing_facts || [];
+      if (!missing.length) return empty("Все обязательные факты известны — вопросов нет.");
+      return el(
+        "ol",
+        { class: "questions" },
+        missing.map((key) => {
+          const question = (analysis.questions || []).find((item) => item.fact_key === key);
+          return el(
+            "li",
+            {},
+            el("div", { class: "note", text: factLabel(key) }),
+            question
+              ? question.question
+              : "Уточнение не запрашивается: основание маршрута уже установлено.",
+          );
+        }),
+      );
+    }
+
+    // Результат серверной проверки маршрута (agent-spec.md 6.6) и что за ним стоит
+    function routeVerdict(card) {
+      if (!card.route) return empty("Дело ещё не анализировалось: маршрута нет.");
+      let verdict = `источник маршрута: ${card.route_source}`;
+      let reason = null;
+      if (card.route_source === "model") {
+        verdict = "маршрут принят сервером";
+      } else if (card.route_source === "server_override") {
+        verdict = card.override_reason === "MODEL_OUTPUT_REJECTED"
+          ? "ответ модели отклонён"
+          : "маршрут переопределён сервером";
+        reason = card.override_reason === "MODEL_OUTPUT_REJECTED" ? null : card.override_reason;
+      }
+      // После ответа клиента дело вернулось в новые: прежний маршрут уже устарел
+      const stale = card.state === "OPEN" && el(
+        "p",
+        { class: "hint" },
+        "Дело снова в новых: после ответа клиента нужен повторный анализ — этот маршрут от прежнего.",
+      );
+      return el(
+        "div",
+        {},
+        el(
+          "p",
+          { class: "prewrap" },
+          routeBadge(card.route),
+          ` — ${verdict}.`,
+          reason && ` Основание: ${reason}.`,
+        ),
+        stale,
+        analysisDetails(card),
+      );
+    }
+
+    // Последний анализ дела: число вызовов модели, её маршрут, нарушения — у
+    // любого исхода; причину, обоснование, неопределённости и флаги риска —
+    // только у принятого ответа (agent-spec.md 6.6, 8.1)
+    function analysisDetails(card) {
+      const analysis = card.analysis;
+      if (!analysis) return null;
+      const flags = Object.entries(analysis.risk_flags || {}).filter(([, flag]) => flag && flag.flag);
+      const list = (items) => el("ul", {}, items.map((item) => el("li", { text: item })));
+      const uncertainties = analysis.uncertainties || [];
+      const violations = analysis.violations || [];
+      return el(
+        "dl",
+        { class: "facts" },
+        [
+          fact("Анализ", `${analysis.attempts} ${plural(analysis.attempts, ["вызов", "вызова", "вызовов"])} модели`),
+          analysis.model_route && analysis.model_route !== card.route &&
+            fact("Маршрут модели", routeLabel(analysis.model_route)),
+          analysis.reason_summary && fact("Причина обращения", analysis.reason_summary),
+          analysis.rationale && fact("Обоснование маршрута", analysis.rationale),
+          uncertainties.length > 0 && fact("Неопределённости", list(uncertainties)),
+          flags.length > 0 && fact("Флаги риска", list(flags.map(([name, flag]) =>
+            `${RISK_LABELS[name] || name}: «${flag.evidence}»`))),
+          analysis.duplicate_of && fact(
+            "Запись-основание повтора",
+            `${analysis.duplicate_of} — основание ${analysis.same_reason ? "то же" : "другое"}`,
+          ),
+          violations.length > 0 && fact("Не прошло проверку", list(violations.map((item) =>
+            `${item.check} (${item.field}): ${item.problem}`))),
+        ],
+      );
+    }
+
+    function rulesList(rules) {
+      return rules.map((rule) =>
+        el(
+          "details",
+          { open: true },
+          el("summary", { text: `${rule.id}. ${rule.title}` }),
+          el("p", { class: "prewrap", text: rule.text })
+        )
+      );
+    }
+
+    // Менеджер: ход диалога и решения — третья колонка
+
+    function managerDialogPanel(card) {
+      return [
+        block("Переписка", thread(card.messages)),
+        block("Клиентский черновик", customerDraft(card)),
+        block("Менеджерская заметка", managerNote(card)),
+        block("Решение менеджера", decisionPanel(card)),
+        card.decisions.length > 0 && block("Решения по делу", decisionsList(card)),
+      ];
+    }
+
+    function thread(messages) {
+      return el(
+        "div",
+        { class: "thread" },
+        messages.map((message) => {
+          const who = [
+            AUTHORS[message.author] || message.author,
+            KINDS[message.kind] || message.kind,
+            formatDate(message.created_at),
+          ];
+          return el(
+            "div",
+            { class: `msg ${message.author}` },
+            el("div", { class: "who", text: who.join(" · ") }),
+            message.subject && el("div", { class: "subject", text: message.subject }),
+            el("div", { class: "prewrap", text: message.body })
+          );
+        })
+      );
+    }
+
+    // По состоянию дела менеджер либо решает его, либо видит, почему ещё нет
+    // (plan.md 5.3)
+    function decisionPanel(card) {
+      if (card.state === "AWAITING_MANAGER") return decisionForm(card, true);
+      if (card.state === "MANUAL_REVIEW") {
+        return [
+          el("p", { class: "hint", text: "Дело передано вам: итоговый маршрут выбираете вы." }),
+          decisionForm(card, false),
+        ];
+      }
+      // Новое дело анализирует агент — запускает менеджер; до анализа решать нечего
+      if (card.state === "OPEN") {
+        return el(
+          "form",
+          {
+            class: "form",
+            onsubmit: (event) => {
+              event.preventDefault();
+              run(() => analyzeCase(card));
+            },
+          },
+          el("button", { class: "btn primary", type: "submit" }, "Провести анализ"),
+          el("p", { class: "hint",
+            text: "Агент прочитает письмо и предложит маршрут с черновиками. Решение остаётся за вами." }),
+        );
+      }
+      const waiting = {
+        WAITING_CUSTOMER:
+          "Менеджер запросил уточнение — дело ждёт ответа клиента. После ответа оно вернётся на повторный анализ.",
+        RETURN_AUTHORIZED: "Дело закрыто: возврат разрешён. Решение уже принято.",
+        RETURN_DENIED: "Дело закрыто: в возврате отказано. Решение уже принято.",
+        CLOSED_DUPLICATE: "Дело закрыто как повторное обращение.",
+      };
+      return empty(waiting[card.state] || "Решение недоступно.");
+    }
+
+    // hasRecommendation — у дела есть рекомендация агента: её подтверждают или
+    // меняют. Иначе дело передано менеджеру, и итоговый маршрут он выбирает сам.
+    function decisionForm(card, hasRecommendation) {
+      const options = DECISION_ROUTES[card.state].filter(
+        (code) => !hasRecommendation || code !== card.route
+      );
+      const textHint = hasRecommendation
+        ? "При подтверждении клиенту уходит черновик модели, а если его нет — этот текст. " +
+          "При изменении решения уходит этот текст, кроме передачи менеджеру."
+        : "Обязателен: текст клиенту пишет менеджер.";
+      const commentHint = hasRecommendation
+        ? "При подтверждении не нужен, при изменении решения обязателен."
+        : "Обязателен.";
+      return el(
+        "form",
+        {
+          class: "form",
+          onsubmit: (event) => {
+            // Кнопка отправки должна быть передана явно: без неё её имя и значение
+            // в данные формы не попадают, и не узнать, что нажал менеджер
+            event.preventDefault();
+            const data = new FormData(event.currentTarget, event.submitter);
+            run(() => decide(card, data));
+          },
+        },
+        // Маршрут дела — рекомендация агента или тот, что сервер поставил вместо неё
+        hasRecommendation && el("div", { class: "actions" },
+          el("span", {
+            class: "hint",
+            text: card.route_source === "model" ? "Рекомендация агента:" : "Маршрут после проверки сервером:",
+          }),
+          routeBadge(card.route),
+          el("button", { class: "btn primary", type: "submit", name: "action", value: "confirm" }, "Подтвердить")
+        ),
+        field(
+          hasRecommendation ? "Изменить на" : "Итоговый маршрут",
+          el("select", { id: "decision-route", name: "route" },
+            options.map((code) => el("option", { value: code, text: routeLabel(code) })))
+        ),
+        field("Комментарий менеджера", el("textarea", { id: "decision-comment", name: "comment" }), commentHint),
+        field("Текст клиенту", el("textarea", { id: "decision-customer-text", name: "customer_text" }), textHint),
+        el("div", { class: "actions" },
+          el("button", { class: "btn", type: "submit", name: "action", value: "change" },
+            hasRecommendation ? "Изменить решение" : "Записать решение"))
+      );
+    }
+
+    // «Подтвердить» отправляет рекомендацию дела, «Изменить решение» — маршрут из
+    // списка; какая из кнопок нажата — в данных формы (action). Что из полей
+    // обязательно, решает сервер: его сообщение об ошибке показывается над
+    // колонками, заполненная форма остаётся на месте.
+    async function decide(card, data) {
+      const confirming = data.get("action") === "confirm";
+      const updated = await request("POST", `/api/cases/${encodeURIComponent(card.case_id)}/decision`, {
+        route: confirming ? card.route : data.get("route"),
+        comment: data.get("comment"),
+        customer_text: data.get("customer_text"),
+      });
+      await loadQueue();
+      state.card = updated;
+      renderCard();
+      const number = updated.authorization && updated.authorization.authorization_number;
+      showNotice(`Решение записано: ${stateLabel(updated.state)}.${number ? ` Разрешение ${number}.` : ""}`);
+    }
+
+    // Анализ дела агентом (plan.md 5.9): модель читает письмо и предлагает маршрут,
+    // сервер его проверяет — до трёх вызовов модели, поэтому ожидание может занять
+    // пару минут. Итог страница читает из карточки, а не из сообщения сервера.
+    // Сбой провайдера дело не меняет: ошибка показывается, анализ можно повторить.
+    async function analyzeCase(card) {
+      showNotice("Агент анализирует дело — модель читает письмо и готовит предложение…");
+      const updated = await request(
+        "POST",
+        `/api/cases/${encodeURIComponent(card.case_id)}/analyze`,
+      );
+      await loadQueue();
+      state.card = updated;
+      renderCard();
+      showNotice(analysisOutcome(updated));
+    }
+
+    // «Маршрут принят сервером» или «переопределён» — по источнику маршрута
+    function analysisOutcome(card) {
+      const route = routeLabel(card.route);
+      if (card.route_source === "model") return `Анализ завершён: маршрут «${route}» принят сервером.`;
+      if (card.override_reason === "MODEL_OUTPUT_REJECTED") {
+        return "Анализ завершён: ответ модели отклонён сервером — дело передано вам.";
+      }
+      return `Анализ завершён: маршрут переопределён сервером на «${route}».`;
+    }
+
+    // Черновик для клиента появляется только из принятого ответа модели (P-3):
+    // до решения менеджера он не отправляется, и клиент его не видит.
+    function customerDraft(card) {
+      const draft = card.drafts.find((item) => item.audience === "customer");
+      if (!draft) {
+        return card.analysis
+          ? empty("Клиентский текст не сохранён: ответ модели не принят сервером.")
+          : empty("Появится после анализа дела агентом.");
+      }
+      return [
+        el("p", { class: "note", text: `Статус: ${DRAFT_STATUSES[draft.status] || draft.status}.` }),
+        el("p", { class: "prewrap", text: draft.body }),
+      ];
+    }
+
+    // Последняя заметка агента менеджеру — та же, что в переписке, без служебных строк
+    function managerNote(card) {
+      const notes = card.messages.filter((message) => message.kind === "manager_note");
+      const note = notes[notes.length - 1];
+      return note ? el("p", { class: "prewrap", text: note.body }) : empty("Появится после анализа дела агентом.");
+    }
+
+    function decisionsList(card) {
+      const authorization = card.authorization;
+      return [
+        card.decisions.map((decision) =>
+          el(
+            "div",
+            { class: "record" },
+            el("div", { class: "title",
+              text: `${formatDate(decision.created_at)} · ${DECISION_KINDS[decision.kind] || decision.kind}` }),
+            el("div", { class: "routes" },
+              "Рекомендация: ", routeBadge(decision.recommended_route), " → итог: ", routeBadge(decision.final_route)),
+            decision.comment && el("p", { class: "prewrap", text: decision.comment })
+          )
+        ),
+        authorization && el("p", { class: "prewrap",
+          text: `Разрешение на возврат ${authorization.authorization_number} выдано ${formatDate(authorization.created_at)}.` }),
+      ];
+    }
+
+    // Клиент: статус обращения и переписка — вторая и третья колонки
+
+    function customerStatusPanel(card) {
+      return [
+        el("div", { class: "card-head" }, el("span", { class: "case-id", text: card.case_id })),
+        el("p", { class: "status-text", text: STATES[card.state] ? STATES[card.state].customer : card.state }),
+        card.state === "WAITING_CUSTOMER" && el("p", { class: "hint",
+          text: "Ответьте на вопросы в переписке — обращение будет рассмотрено заново." }),
+      ];
+    }
+
+    function customerDialogPanel(card) {
+      return [
+        block("Переписка", thread(card.messages)),
+        card.state === "WAITING_CUSTOMER" &&
+          block("Ответ на вопросы", el("form", {
+            class: "form",
+            onsubmit: (event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              run(() => reply(card, form));
+            },
+          },
+            field("Ответ на вопросы",
+              el("textarea", { id: "customer-reply", name: "text", required: true })),
+            el("div", { class: "actions" },
+              el("button", { class: "btn primary", type: "submit" }, "Отправить ответ")))),
+      ];
+    }
+
+    // Ответ клиента на вопросы: дело возвращается в OPEN и ждёт повторного анализа
+    async function reply(card, form) {
+      state.card = await request("POST", `/api/cases/${encodeURIComponent(card.case_id)}/customer-reply`, {
+        text: form.elements.text.value.trim(),
+      });
+      await loadQueue();
+      renderCard();
+      showNotice("Ответ отправлен.");
+    }
+
+    // ── Запуск ───────────────────────────────────────────────────────────────
+
+    elements.filter.replaceChildren(
+      el("option", { value: "", text: "Все состояния" }),
+      ...Object.entries(STATES).map(([code, meta]) => el("option", { value: code, text: meta.label }))
+    );
+    elements.filter.addEventListener("change", () => {
+      state.filter = elements.filter.value;
+      renderQueue();
+    });
+    elements.roleButton.manager.addEventListener("click", () => run(() => enterRole(MANAGER)));
+    elements.roleButton.customer.addEventListener("click", () => run(() => enterRole(CUSTOMER)));
+    run(() => enterRole(MANAGER));
+{% endraw %}
+  </script>
+</body>
+</html>
