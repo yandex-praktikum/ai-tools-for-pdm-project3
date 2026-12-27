@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Возвраты · Клевер Маркет</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--green:#124638;--green-dark:#12392f;--green-soft:#e5f1e9;--ink:#172e29;--muted:#526963;--line:#dce7df;--paper:#fff;--bg:#f4f7f3;--sand:#fbf0d7;--brown:#744918;--red:#933d30;--red-soft:#f9eae5;--blue:#41577b;--blue-soft:#eaf0fa;--purple:#664b79;--purple-soft:#f1eaf7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,textarea,select{font:inherit}
+button,select{cursor:pointer}
+button:disabled,select:disabled{opacity:.55;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid #488d70;outline-offset:3px}
+h1,h2,h3,p{margin:0}
+header{background:var(--green-dark);color:#fff}
+.wrap{max-width:1536px;margin:auto;padding:0 40px}
+.bar{height:74px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:11px;font-size:18px;font-weight:720;letter-spacing:-.02em}
+.mark{background:#d7f0bc;width:34px;height:34px;border-radius:10px;display:grid;grid-template-columns:repeat(2,7px);grid-template-rows:repeat(2,7px);gap:2px;place-content:center}
+.mark i{background:var(--green-dark);border-radius:7px 7px 2px 7px}.mark i:nth-child(2){transform:rotate(90deg)}.mark i:nth-child(3){transform:rotate(-90deg)}.mark i:nth-child(4){transform:rotate(180deg)}
+.roles{background:#225143;border:1px solid #497367;border-radius:10px;padding:3px;display:flex;flex-shrink:0;gap:2px}
+.roles button{background:none;border:0;color:#e3eee8;padding:6px 12px;border-radius:7px;font-size:13px;font-weight:620}.roles button[aria-pressed=true]{background:#e5f2e7;color:var(--green-dark)}
+main.wrap{padding-top:27px;padding-bottom:38px}
+.page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:19px}
+h1{font-size:clamp(28px,4vw,36px);line-height:1.12;letter-spacing:-.042em;font-weight:750}
+.subtitle{margin-top:5px;color:var(--muted)}
+.mode{color:var(--muted);font-size:12px;border:1px solid var(--line);border-radius:999px;display:flex;align-items:center;gap:7px;padding:6px 10px;white-space:nowrap;margin-bottom:2px;background:#fff}
+.mode[hidden]{display:none}
+.mode::before,.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#609d6c;flex-shrink:0;content:""}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-bottom:19px}.stats:empty{display:none}
+.metric{padding:10px 15px 11px;background:var(--paper);border:1px solid var(--line);border-radius:12px;min-height:64px;display:flex;align-items:center;gap:12px}
+.metric strong{font-size:25px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.metric span{color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(265px,318px) minmax(0,1fr);align-items:start;gap:17px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:15px;min-width:0}
+.queue-head{padding:14px 14px 12px;border-bottom:1px solid var(--line)}
+.queue-title{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.queue-title h2{font-size:17px}.queue-title span{color:var(--muted);font-size:12px}
+.search,.field{width:100%;padding:8px 11px;border:1px solid #cfded4;background:#f8faf8;border-radius:8px;color:var(--ink)}
+.search{margin-bottom:7px}.search::placeholder,textarea::placeholder{color:#5c7168}
+.filters{display:flex;gap:5px;flex-wrap:wrap}
+.filters button{padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--muted);font-size:12px}
+.filters button[aria-pressed=true]{background:var(--green-soft);color:var(--green);border-color:#b8d5c4;font-weight:680}
+.queue{margin:0;padding:5px;list-style:none;max-height:690px;overflow:auto;scrollbar-color:#b5c8bc #f5f8f6;scrollbar-width:thin}
+.queue li+li{border-top:1px solid #eef2ef}
+.case-link{border:0;background:none;text-align:left;width:100%;display:grid;gap:2px;padding:9px 10px;border-radius:8px;color:var(--ink)}
+.case-link:hover{background:#f2f7f3}
+.case-link[aria-current=true]{background:#e8f3eb;box-shadow:inset 3px 0 #347456}
+.case-row{display:flex;justify-content:space-between;align-items:center;gap:5px;min-width:0}
+.case-link strong{font-size:13px;font-weight:680;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.case-id{font-size:11px;font-weight:660;letter-spacing:.045em;font-variant-numeric:tabular-nums;color:#4a665a}
+.case-person{color:var(--muted);font-size:11px}
+.pill{display:inline-flex;align-items:center;border-radius:999px;background:#edf2ef;color:#466357;padding:4px 8px;font-size:12px;font-weight:670;line-height:1.2;white-space:nowrap;max-width:100%}
+.case-link .pill{font-size:10px;padding:3px 6px}
+.approve{background:var(--green-soft);color:var(--green)}.deny{background:var(--red-soft);color:var(--red)}
+.more{background:var(--sand);color:var(--brown)}.review{background:var(--purple-soft);color:var(--purple)}
+.duplicate{background:var(--blue-soft);color:var(--blue)}
+.case-head{padding:15px 18px 13px;border-bottom:1px solid var(--line)}
+.case-head .case-row{align-items:flex-start}
+.case-head .case-id{color:var(--green);font-size:12px}
+.case-head h2{margin-top:3px;font-size:clamp(20px,3vw,27px);line-height:1.16;letter-spacing:-.033em}
+.case-head .subtitle{font-size:13px;margin-top:5px}
+.case-head .pill{margin-top:2px}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 18px;gap:19px;overflow:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 0 7px;color:var(--muted);font-weight:620;font-size:13px;white-space:nowrap}
+.tabs button[aria-selected=true]{border-bottom-color:#377556;color:var(--green);font-weight:720}
+.case-body{padding:13px 18px 17px;display:grid;gap:11px}
+.strip{display:grid;grid-template-columns:minmax(175px,2fr) minmax(98px,1fr) minmax(82px,.85fr);border:1px solid var(--line);border-radius:10px;background:#f9fbf9;padding:9px 11px;gap:10px}
+.label{display:block;color:var(--muted);font-size:11px;margin-bottom:2px}
+.strip strong{font-size:13px;line-height:1.3;display:block}
+.strip .product+.product{margin-top:2px}
+.route,.decision,.card,.evidence{border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.route{border-left:3px solid #679885;background:#f8fbf8}.route.more{border-left-color:#c39654;background:#fdfaf2}.route.deny{border-left-color:#c48272;background:#fdf7f5}.route.review{border-left-color:#9c80af;background:#faf7fd}.route.duplicate{border-left-color:#8498be;background:#f7f9fd}
+.route h3,.decision h3,.card h3{font-size:14px;letter-spacing:-.01em;color:var(--ink)}
+.route p,.decision p,.card p{margin-top:4px;color:#314c43;font-size:13px}
+.rule-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.rule-chips button{border:1px solid #d6e0d9;background:#fff;border-radius:6px;padding:1px 5px;color:#435e53;font-size:11px;font-weight:620}
+.source{color:var(--muted);font-size:11px}
+.decision{background:#f0f7ef;border-color:#cfdfd1}.decision.more{background:#fdf8ed;border-color:#e9dfc6}.decision.deny{background:#fcf4f0;border-color:#eedad2}.decision.review{background:#f8f3fb;border-color:#e6d9ee}.decision.duplicate{background:#f0f4fb;border-color:#dbe4f3}
+.auth{display:inline-flex;background:#fff;border:1px solid #c2d9c8;color:var(--green);font-weight:720;padding:3px 8px;border-radius:7px;font-size:12px;white-space:nowrap}
+.drafts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card p,.message p,.plain{white-space:pre-wrap;overflow-wrap:anywhere}
+.card .source{margin-top:2px}
+.evidence{padding:0}
+.evidence summary{cursor:pointer;padding:9px 12px;color:var(--green);font-weight:680;font-size:13px}
+.evidence .inside{padding:0 12px 10px}
+.evidence p,.evidence li,.dialogue p{font-size:13px;color:#314c43}
+.evidence ul{padding-left:17px;margin:3px 0}
+.rule-text+.rule-text,.record+.record{border-top:1px solid var(--line);margin-top:7px;padding-top:7px}
+.record-id{color:var(--blue);font-size:12px;font-weight:700}
+.entry{display:grid;grid-template-columns:100px 1fr;gap:8px;margin-bottom:8px}
+.entry time{color:var(--muted);font-size:12px}
+.message{background:#f7faf7;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.message+.message{margin-top:8px}
+.message strong{font-size:13px}.message time{font-size:11px;color:var(--muted)}
+.message p{margin-top:5px}
+.form{display:grid;gap:6px}
+.form label{font-size:12px;font-weight:630}.form textarea{resize:vertical;min-height:56px}
+.form select{background:#fff}
+.actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.action{border:1px solid transparent;border-radius:8px;background:var(--green);color:white;padding:7px 11px;font-weight:680;font-size:13px}
+.action:hover:enabled{background:#0b3529}.action.secondary{background:#fff;color:var(--green);border-color:#abcab7}
+.empty{padding:16px;color:var(--muted)}
+.notice{padding:9px 12px;border-radius:9px;background:var(--red-soft);color:var(--red);margin-bottom:12px}
+.notice[hidden]{display:none}
+@media(max-width:980px){.wrap{padding-inline:22px}.layout{grid-template-columns:minmax(230px,265px) minmax(0,1fr)}.metric{gap:7px;padding-inline:9px}.metric span{font-size:12px}}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.queue{max-height:220px}.case-head,.case-body{padding-inline:12px}.wrap{padding-inline:14px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:490px){.brand{font-size:15px}.brand .mark{width:27px;height:27px}.bar{height:63px}.roles button{padding-inline:6px;font-size:11px}.page-head{align-items:flex-start;flex-direction:column}.drafts{grid-template-columns:1fr}.strip{grid-template-columns:1fr 1fr}.strip>div:first-child{grid-column:span 2}.case-head .case-row{flex-wrap:wrap}.tabs{gap:11px}.case-head .pill{max-width:100%;white-space:normal}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Клевер Маркет</div>
+    <div class="roles" aria-label="Учебный контур" role="group">
+      <button id="client-role" data-role="client" aria-pressed="true">Клиент</button>
+      <button id="manager-role" data-role="manager" aria-pressed="false">Менеджер</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="page-head">
+    <div><h1>Возвраты</h1><p id="subtitle" class="subtitle">Обращения и ответы по заказам</p></div>
+    <div class="mode" id="mode" hidden></div>
+  </div>
+  <div id="notice" class="notice" role="alert" hidden></div>
+  <section class="stats" id="stats" aria-label="Статистика очереди"></section>
+  <div class="layout">
+    <aside class="panel" aria-label="Очередь">
+      <div class="queue-head">
+        <div class="queue-title"><h2>Очередь</h2><span id="queue-count"></span></div>
+        <input id="search" class="search" type="search" aria-label="Поиск по обращениям" placeholder="Поиск по номеру или теме">
+        <div class="filters" id="filters"></div>
+      </div>
+      <ul class="queue" id="queue"><li class="empty">Загрузка обращений…</li></ul>
+    </aside>
+    <article id="case" class="panel" aria-label="Карточка обращения" aria-live="polite">
+      <div class="empty">Выберите обращение</div>
+    </article>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const states = {
+  OPEN:["Новое",""], READY:["На решении",""], APPROVED:["Одобрено","approve"], DENIED:["Отклонено","deny"],
+  AWAITING_CUSTOMER:["Ждёт ответа","more"], MANUAL_REVIEW:["На проверке","review"], DUPLICATE:["Повторное","duplicate"]
+};
+const routes = {
+  RECOMMEND_APPROVE:["Рекомендован возврат","approve","Одобрить возврат"],
+  RECOMMEND_DENY:["Рекомендован отказ","deny","Отклонить возврат"],
+  NEED_MORE_INFORMATION:["Нужно уточнение","more","Запросить уточнение"],
+  MANUAL_REVIEW:["Ручная проверка","review","Передать на проверку"],
+  DUPLICATE_OR_PROCESSED:["Повторное обращение","duplicate","Подтвердить повтор"]
+};
+const finalTitles = {
+  APPROVED:"Возврат одобрен", DENIED:"Возврат отклонён", AWAITING_CUSTOMER:"Запрошено уточнение",
+  MANUAL_REVIEW:"Передано на ручную проверку", DUPLICATE:"Повторное обращение подтверждено"
+};
+const categories = {
+  APPAREL:"Одежда", PERSONAL_ELECTRONICS:"Персональная электроника", HOME_GOODS:"Товары для дома",
+  HIGH_VALUE_ELECTRONICS:"Дорогая электроника", KITCHEN_APPLIANCES:"Кухонная техника",
+  WEARABLE_ELECTRONICS:"Носимая электроника"
+};
+const factLabels = {
+  reason:"Причина",condition:"Состояние",worn:"Носка",labels:"Ярлыки",package:"Упаковка",
+  paired:"Подключение",used:"Использование",installed:"Установка",powered:"Включение",protected:"Защита",
+  account:"Учётная запись",data:"Пользовательские данные",complete:"Комплект",external:"Внешний запрос",
+  damage:"Повреждение",bypass:"Попытка обхода правил"
+};
+const historyLabels = {RETURN_AUTHORIZED:"Возврат одобрен",RETURN_DENIED:"Возврат отклонён",INFORMATION_PROVIDED:"Информационный контакт"};
+let role = "client", mode = "offline", cases = [], selected = "", current = null, tab = "main", filter = "all", busy = false;
+let viewVersion = 0;
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const date = value => value ? new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(value.slice(0,10) + "T00:00:00Z")) : "—";
+const money = amount => new Intl.NumberFormat("ru-RU",{style:"currency",currency:"RUB",maximumFractionDigits:0}).format(amount);
+const pill = ([label, color]) => '<span class="pill ' + color + '">' + escapeHtml(label) + '</span>';
+
+async function api(path, payload) {
+  const options = payload === undefined ? {} : {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)};
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Запрос не выполнен.");
+  return data;
+}
+function notice(text = "") {
+  $("notice").textContent = text;
+  $("notice").hidden = !text;
+}
+function syncHeader() {
+  document.querySelectorAll("[data-role]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.role === role)));
+  $("subtitle").textContent = role === "manager" ? "Очередь обращений и решения менеджера" : "Обращения и ответы по заказам";
+  $("mode").hidden = role !== "manager";
+  $("mode").textContent = ({yandex:"Yandex AI Studio · API",openai:"OpenAI · API"})[mode] || "Локальный разбор";
+}
+function renderStats() {
+  if (role !== "manager") { $("stats").replaceChildren(); return; }
+  const metrics = [[cases.length,"Всего обращений"],[cases.filter(item=>item.state==="READY").length,"На решении"],
+    [cases.filter(item=>item.state==="AWAITING_CUSTOMER").length,"Ждут ответа"],[cases.filter(item=>item.state==="APPROVED").length,"Разрешений выдано"]];
+  $("stats").innerHTML = metrics.map(([total,label])=>'<div class="metric"><strong>'+total+'</strong><span>'+label+'</span></div>').join("");
+}
+function renderQueue() {
+  const query = $("search").value.trim().toLocaleLowerCase("ru");
+  const visible = cases.filter(item => {
+    const matchesText = [item.id,item.order_number,item.subject,item.sender].join(" ").toLocaleLowerCase("ru").includes(query);
+    const matchesStatus = filter === "all" || (filter === "open" && ["OPEN","READY","AWAITING_CUSTOMER","MANUAL_REVIEW"].includes(item.state))
+      || (filter === "final" && ["APPROVED","DENIED","DUPLICATE"].includes(item.state));
+    return matchesText && matchesStatus;
+  });
+  $("queue-count").textContent = visible.length + " из " + cases.length;
+  $("filters").innerHTML = [["all","Все"],["open","В работе"],["final","Закрытые"]].map(([value,label]) =>
+    '<button data-filter="'+value+'" aria-pressed="'+(value===filter)+'">'+label+'</button>').join("");
+  $("queue").innerHTML = visible.map(item=>'<li><button class="case-link" data-case="'+escapeHtml(item.id)+'" aria-current="'+(item.id===selected)+'">'
+    +'<div class="case-row"><span class="case-id">'+escapeHtml(item.id)+'</span>'+pill(states[item.state])+'</div>'
+    +'<strong>'+escapeHtml(item.subject)+'</strong><span class="case-person">'+escapeHtml(item.sender)+'</span></button></li>').join("")
+    || '<li class="empty">По этому запросу ничего не найдено</li>';
+  $("queue").querySelector('[aria-current=true]')?.scrollIntoView({block:"nearest",container:"nearest"});
+}
+function dialogue(item) {
+  return '<div class="dialogue">'+item.messages.map((message,index) => '<section class="message"><div class="case-row"><strong>'
+    +(message.author==="client" ? (index===0 ? "Письмо клиента" : "Ответ клиента") : "Ответ менеджера")+'</strong><time>'
+    +date(message.created_at)+'</time></div><p>'+escapeHtml(message.body)+'</p></section>').join("")+'</div>';
+}
+function orderStrip(item) {
+  if (!item.order) return '<div class="card"><h3>Заказ отсутствует в базе</h3></div>';
+  const items = item.analysis?.items.length ? item.analysis.items : item.order.items;
+  const category = [...new Set(items.map(product=>categories[product.category] || product.category))].join(", ");
+  return '<div class="strip"><div><span class="label">Товар · '+escapeHtml(category)+'</span>'+items.map(product=>'<strong class="product">'
+    +escapeHtml(product.name)+'</strong>').join("")+'</div><div><span class="label">Дата доставки</span><strong>'+date(item.order.delivered_at)
+    +'</strong></div><div><span class="label">Стоимость</span><strong>'
+    +money(items.reduce((sum,product)=>sum+product.price_rub*product.quantity,0))+'</strong></div></div>';
+}
+function orderHistory(item) {
+  if (!item.history.length) return '<p>По заказу нет записей о предыдущих обращениях.</p>';
+  return item.history.map(record=>'<div class="record"><div class="case-row"><span class="record-id">'
+    +escapeHtml(record.record_id)+'</span><span class="source">'+escapeHtml(historyLabels[record.status] || record.status)+'</span></div><p>'
+    +escapeHtml(record.summary)+(record.authorization_reference?' · '+escapeHtml(record.authorization_reference):"")+'</p></div>').join("");
+}
+function evidence(item) {
+  const data = item.analysis;
+  const facts = Object.entries(data.facts).map(([field,fact])=>'<li><strong>'+escapeHtml(factLabels[field] || field)+'</strong> · «'+escapeHtml(fact.quote)+'»</li>').join("");
+  const applied = Object.entries(item.rules).filter(([code])=>data.rule_ids.includes(code)).map(([code,rule])=>
+    '<div class="rule-text" id="rule-'+code+'"><strong>'+code+' · '+escapeHtml(rule.title)+'</strong><p>'+escapeHtml(rule.text)+'</p></div>').join("");
+  const quotes = data.model_evidence?.length ? '<p><strong>Цитаты из ответа модели</strong></p><ul>'
+    +data.model_evidence.map(quote=>'<li>«'+escapeHtml(quote)+'»</li>').join("")+'</ul>' : "";
+  return '<details class="evidence" id="history"><summary>История заказа · '+item.history.length+'</summary><div class="inside">'+orderHistory(item)+'</div></details>'
+    +'<details class="evidence" id="facts"><summary>Факты и правила · '+data.rule_ids.length+' правил</summary><div class="inside">'
+    +'<p>'+ (data.days===null ? "Дата доставки не установлена." : 'Календарных дней после доставки: '+data.days+'.')+'</p>'
+    +(facts ? '<ul>'+facts+'</ul>' : "")+quotes+applied+'</div></details>';
+}
+function finalDecision(item) {
+  let summary = item.public_reply;
+  if (item.state === "AWAITING_CUSTOMER") summary = "Клиент может ответить в контуре клиента.";
+  if (item.state === "APPROVED") summary = "Разрешение создано после подтверждения менеджером.";
+  return '<section class="decision '+states[item.state][1]+'"><div class="case-row"><h3>'+finalTitles[item.state]+'</h3>'
+    +(item.authorization ? '<span class="auth">'+escapeHtml(item.authorization.reference)+'</span>' : '<span class="source">Решение менеджера</span>')
+    +'</div><p>'+escapeHtml(summary)+'</p>'
+    +(item.decision_note ? '<p class="plain">'+escapeHtml(item.decision_note)+'</p>' : "")+'</section>';
+}
+function decisionForm(item) {
+  return '<form id="decision-form" class="card form"><h3>Решение менеджера</h3><div class="actions"><label for="decision">Выберите действие</label>'
+    +'<span class="source">Изменение рекомендации требует комментария</span></div><select class="field" id="decision">'
+    +item.available_decisions.map(choice=>'<option value="'+choice+'">'+routes[choice][2]+'</option>').join("")
+    +'</select><textarea id="decision-note" class="field" aria-label="Комментарий менеджера" placeholder="Комментарий менеджера" maxlength="400" rows="2"></textarea>'
+    +'<div class="actions"><button class="action" type="submit">Подтвердить решение</button></div></form>';
+}
+function mainManager(item) {
+  if (!item.analysis) return orderStrip(item) + '<section class="card actions"><div><h3>Обращение готово к разбору</h3><p>Агент проверит письмо, заказ, историю и правила.</p></div>'
+    +'<button class="action" id="analyze">Разобрать обращение</button></section>'+dialogue(item)
+    +'<details class="evidence"><summary>История заказа · '+item.history.length+'</summary><div class="inside">'+orderHistory(item)+'</div></details>';
+  const data = item.analysis;
+  const route = routes[data.route];
+  const sources = {offline:"Локальный разбор",openai:"Ответ OpenAI проверен",yandex:"Ответ YandexGPT проверен",model_rejected:"Ответ API проверен · сохранён серверный маршрут"};
+  const noteSource = data.model_check === "accepted_with_note_fallback"
+    ? '<div class="source">Пояснение по правилам сервера</div>' : "";
+  return orderStrip(item)+'<section class="route '+route[1]+'"><div class="case-row"><h3>'+route[0]+'</h3><span class="source">'+sources[data.source]+'</span></div><p>'
+    +escapeHtml(data.explanation)+'</p><div class="rule-chips">'+data.rule_ids.map(code=>'<button type="button" data-rule="'+code+'" title="'+escapeHtml(item.rules[code].title)+'">'+code+'</button>').join("")
+    +'</div></section>'+(item.state==="READY" ? decisionForm(item) : finalDecision(item))
+    +'<div class="drafts"><section class="card"><h3>Черновик для клиента</h3><p>'+escapeHtml(data.client_draft)+'</p></section>'
+    +'<section class="card"><h3>Заметка менеджеру</h3>'+noteSource+'<p>'+escapeHtml(data.manager_draft)+'</p></section></div>'+evidence(item);
+}
+function managerLog(item) {
+  return item.audit.map(event=>'<div class="entry"><time>'+date(event.created_at)+'</time><div><strong>'
+    +escapeHtml(({IMPORTED:"Импортировано",ANALYZED:"Разбор сохранён",DECIDED:"Решение сохранено",CLARIFIED:"Клиент ответил",ANALYSIS_RETRIED:"Разбор поставлен на повтор",ANALYSIS_RECHECKED:"Заметка проверена повторно"})[event.event] || event.event)
+    +'</strong><p class="source">'+escapeHtml(event.before_state ? states[event.before_state][0]+" → " : "")+escapeHtml(states[event.after_state][0])
+    +(event.actor==="demo_manager" ? " · учебный прогон" : "")+'</p><p class="source">'
+    +escapeHtml([event.details.order_number,event.details.route,event.details.rules?.join(", "),event.details.history_ids?.join(", "),event.details.provider,event.details.model,event.details.authorization].filter(Boolean).join(" · "))
+    +'</p></div></div>').join("");
+}
+function mainClient(item) {
+  const response = item.public_reply ? '<section class="decision '+states[item.state][1]+'"><div class="case-row"><h3>'+finalTitles[item.state]+'</h3>'
+    +(item.authorization ? '<span class="auth">'+escapeHtml(item.authorization.reference)+'</span>' : "")+'</div><p class="plain">'+escapeHtml(item.public_reply)+'</p></section>'
+    : '<section class="card"><h3>Обращение на рассмотрении</h3><p>Ответ менеджера появится в этом обращении.</p></section>';
+  const form = item.state==="AWAITING_CUSTOMER" ? '<form id="clarify-form" class="card form"><label for="clarification">Ответ на уточнение</label><textarea class="field" id="clarification" required maxlength="2000" rows="3"></textarea>'
+     +'<div class="actions"><button class="action" type="submit">Сохранить ответ</button></div></form>' : "";
+  return response + form + dialogue(item);
+}
+function renderCase(item) {
+  current = item;
+  if (!item) { $("case").innerHTML = '<div class="empty">Выберите обращение</div>'; return; }
+  let tabs = "", body = "";
+  if (role === "manager") {
+    tabs = '<div class="tabs" role="tablist" aria-label="Вкладки обращения">'+[["main","Разбор и решение"],["dialogue","Переписка"],["log","Журнал"]]
+      .map(([value,label])=>'<button role="tab" data-tab="'+value+'" aria-selected="'+(value===tab)+'">'+label+'</button>').join("")+'</div>';
+    body = tab==="main" ? mainManager(item) : tab==="dialogue" ? dialogue(item) : managerLog(item);
+  } else body = mainClient(item);
+  $("case").innerHTML = '<div class="case-head"><div class="case-row"><div><span class="case-id">'+escapeHtml(item.id)
+    +'</span><h2>'+escapeHtml(item.subject)+'</h2></div>'+pill(states[item.state])+'</div><p class="subtitle">'+escapeHtml(item.sender)
+    +' · '+escapeHtml(item.order_number)+' · '+date(item.opened_at)+'</p></div>'+tabs+'<div class="case-body">'+body+'</div>';
+}
+async function loadCase(id, reset = false) {
+  selected = id;
+  if (reset) tab = "main";
+  history.replaceState(null,"","#"+encodeURIComponent(id));
+  renderQueue();
+  const version = ++viewVersion;
+  const data = await api("/api/cases/"+encodeURIComponent(id));
+  if (version === viewVersion) renderCase(data);
+}
+async function refresh() {
+  cases = await api("/api/cases");
+  renderStats();
+  renderQueue();
+  if (cases.some(item=>item.id===selected)) await loadCase(selected);
+  else if (cases.length) await loadCase(cases[0].id);
+  else renderCase(null);
+}
+async function run(operation, progress = "") {
+  if (busy) return;
+  busy = true;
+  notice();
+  const controls = [...document.querySelectorAll(".roles button, #case button, #case select, #case textarea")];
+  const analyze = $("analyze");
+  if (analyze && progress) analyze.textContent = progress;
+  for (const control of controls) control.disabled = true;
+  try { await operation(); }
+  catch (error) { notice(error.message || "Не удалось выполнить действие."); }
+  finally {
+    busy = false;
+    for (const control of controls) control.disabled = false;
+    if (analyze && progress) analyze.textContent = "Разобрать обращение";
+  }
+}
+$("queue").addEventListener("click", event => {
+  const target = event.target.closest("[data-case]");
+  if (target) run(()=>loadCase(target.dataset.case,true));
+});
+$("filters").addEventListener("click", event => {
+  const target = event.target.closest("[data-filter]");
+  if (target) { filter = target.dataset.filter; renderQueue(); }
+});
+$("search").addEventListener("input",renderQueue);
+document.querySelector(".roles").addEventListener("click", event => {
+  const button = event.target.closest("[data-role]");
+  if (!button || button.dataset.role === role) return;
+  run(async ()=>{
+    const data = await api("/api/session",{role:button.dataset.role});
+    role = data.role;
+    mode = data.mode;
+    tab = "main";
+    renderCase(null);
+    syncHeader();
+    await refresh();
+  });
+});
+$("case").addEventListener("click",event=>{
+  if (busy || !current) return;
+  const target = event.target.closest("button");
+  if (!target) return;
+  if (target.dataset.tab) { tab = target.dataset.tab; renderCase(current); }
+  if (target.dataset.rule) {
+    $("facts").open = true;
+    $("rule-"+target.dataset.rule)?.scrollIntoView({block:"nearest",behavior:"smooth"});
+  }
+  if (target.id==="analyze") run(async ()=>{
+    const updated = await api("/api/cases/"+current.id+"/analyze",{revision:current.revision});
+    renderCase(updated);
+    await refresh();
+  },"Идёт разбор…");
+});
+$("case").addEventListener("submit",event=>{
+  event.preventDefault();
+  if (busy || !current) return;
+  const decision = event.target.id==="decision-form";
+  const revision = current.revision;
+  const data = decision ? {revision,decision:$("decision").value,note:$("decision-note").value}
+    : {revision,message:$("clarification").value};
+  run(async ()=>{
+    const updated = await api("/api/cases/"+current.id+(decision?"/decision":"/clarify"),data);
+    renderCase(updated);
+    await refresh();
+  });
+});
+run(async ()=>{
+  const data = await api("/api/session");
+  role = data.role;
+  mode = data.mode;
+  selected = /^#RC-\d+$/.test(location.hash) ? location.hash.slice(1) : "";
+  syncHeader();
+  await refresh();
+});
+</script>
+</body>
+</html>
